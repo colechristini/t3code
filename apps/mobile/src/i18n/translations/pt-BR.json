@@ -6988,6 +6988,17 @@
   "a35685d9ad9de747": "Carregando ambientes na nuvem vinculados.",
   "91ca3ba7b2f9d6b6": "Nenhum outro ambiente na nuvem vinculado.",
   "25ac3bfd75b701a9": ["Novo dispositivo conectado a ", ["environment"]],
+  "eafabd7f251f7a5b": [
+    "Novo dispositivo conectado a ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " ambiente"],
+        "other": [["count"], " ambientes"]
+      }
+    ]
+  ],
   "dc169b011b0738a6": [
     ["device"],
     " se conectou pelo ",

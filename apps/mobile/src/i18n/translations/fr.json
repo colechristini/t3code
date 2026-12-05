@@ -7039,6 +7039,17 @@
   "a35685d9ad9de747": "Chargement des environnements cloud associés.",
   "91ca3ba7b2f9d6b6": "Aucun autre environnement cloud associé.",
   "25ac3bfd75b701a9": ["Nouvel appareil connecté à ", ["environment"]],
+  "eafabd7f251f7a5b": [
+    "Nouvel appareil connecté à ",
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " environnement"],
+        "other": [["count"], " environnements"]
+      }
+    ]
+  ],
   "dc169b011b0738a6": [
     ["device"],
     " s’est connecté via ",
