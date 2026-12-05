@@ -7069,6 +7069,25 @@
     ["product"],
     ". Si ce n’était pas vous, supprimez-les dans Paramètres → Accès de T3 Code sur cet ordinateur."
   ],
+  "264a434905bff2fe": [
+    ["device"],
+    " s’est connecté via ",
+    ["product"],
+    ". Si ce n’était pas vous, supprimez-le dans Paramètres → Accès de T3 Code sur chaque ordinateur."
+  ],
+  "6d9f3fb9c7f97392": [
+    [
+      "count",
+      "plural",
+      {
+        "one": [["count"], " appareil s’est connecté"],
+        "other": [["count"], " appareils se sont connectés"]
+      }
+    ],
+    " via ",
+    ["product"],
+    ". Si ce n’était pas vous, supprimez-les dans Paramètres → Accès de T3 Code sur chaque ordinateur."
+  ],
   "f4482215b2e1d77f": "La demande n’est plus en attente",
   "e6ba1e177afbaf94": "Elle a expiré ou a reçu une réponse ailleurs.",
   "52820fec157bb739": "La demande est toujours en attente. Réessayez.",
