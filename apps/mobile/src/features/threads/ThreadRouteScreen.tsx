@@ -1399,6 +1399,7 @@ function ThreadRouteContent(
           detailError: Option.getOrNull(selectedThreadDetailState.error),
           detailDeleted: selectedThreadDetailState.status === "deleted",
           connectionState: routeConnectionState,
+          sandbox: routeSandbox,
           resolve: m,
         });
   const connectionRetrying =

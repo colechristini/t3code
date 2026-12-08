@@ -28,4 +28,30 @@ describe("thread content presentation", () => {
       detail: "Reconnect this environment to load the conversation.",
     });
   });
+
+  it("says a sandbox is asleep instead of loading while its connection retries", () => {
+    const retrying = {
+      hasDetail: false,
+      detailError: null,
+      detailDeleted: false,
+      connectionState: "reconnecting",
+    } as const;
+    expect(
+      projectThreadContentPresentation({
+        ...retrying,
+        sandbox: { name: "api-fix", state: "asleep" },
+      }),
+    ).toEqual({
+      kind: "unavailable",
+      title: "api-fix is asleep",
+      detail: "Wake it to open this thread.",
+    });
+    // Once it is waking, the messages are on their way.
+    expect(
+      projectThreadContentPresentation({
+        ...retrying,
+        sandbox: { name: "api-fix", state: "waking" },
+      }),
+    ).toEqual({ kind: "loading" });
+  });
 });

@@ -3,6 +3,7 @@ import type { EnvironmentThreadStatus } from "@t3tools/client-runtime/state/thre
 import { msg } from "gt-react-native";
 
 import { m, type MessageResolver } from "../../i18n/messages";
+import type { EnvironmentSandbox } from "../sandboxes/sandbox-presentation";
 
 export type ThreadContentPresentation =
   | { readonly kind: "ready" }
@@ -22,6 +23,8 @@ export function projectThreadContentPresentation(input: {
   readonly detailError: string | null;
   readonly detailDeleted: boolean;
   readonly connectionState: EnvironmentConnectionPhase;
+  /** The sandbox behind the thread's environment while it is unreachable, if it is one. */
+  readonly sandbox?: EnvironmentSandbox | null;
   readonly resolve?: MessageResolver;
 }): ThreadContentPresentation {
   const resolve = input.resolve ?? m;
@@ -40,6 +43,14 @@ export function projectThreadContentPresentation(input: {
       kind: "unavailable",
       title: resolve(msg("Could not load conversation")),
       detail: input.detailError,
+    };
+  }
+  // No retry reaches a sandbox that is asleep, so its messages are not on their way.
+  if (input.sandbox?.state === "asleep" && input.connectionState !== "connected") {
+    return {
+      kind: "unavailable",
+      title: resolve(msg`${{ sandbox: input.sandbox.name }} is asleep`),
+      detail: resolve(msg("Wake it to open this thread.")),
     };
   }
   if (
