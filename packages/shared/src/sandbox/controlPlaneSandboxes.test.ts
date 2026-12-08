@@ -62,10 +62,43 @@ describe("control plane sandboxes", () => {
       ["api-fix", "awake"],
     ]);
     expect(status.error).toBeNull();
-    expect(plane.asked.map((one) => [one.path, one.authorization, one.body.argv])).toEqual([
-      ["/v1/call", "Bearer clerk-token", ["profile", "ls", "--json"]],
-      ["/v1/call", "Bearer clerk-token", ["ls", "--json"]],
+    expect(
+      plane.asked.map((one) => [one.path, one.authorization, one.body.profile, one.body.argv]),
+    ).toEqual([
+      ["/v1/call", "Bearer clerk-token", undefined, ["profile", "ls", "--json"]],
+      ["/v1/call", "Bearer clerk-token", "team", ["ls", "--json"]],
     ]);
+  });
+
+  it("asks each profile for its sandboxes: a control plane lists only the one it is asked about", async () => {
+    const two = JSON.stringify({
+      defaultProfile: "empty",
+      profiles: [
+        { name: "empty", provider: "modal", sandboxCount: 0, plugins: ["s3"], isDefault: true },
+        { name: "busy", provider: "modal", sandboxCount: 2, plugins: ["s3"] },
+      ],
+    });
+    const plane = controlPlane((asked) => {
+      if (asked.body.argv[0] === "profile") return called(0, two);
+      if (asked.body.profile === "busy") {
+        return called(
+          0,
+          JSON.stringify({
+            sandboxes: [
+              { name: "one", profile: "busy", status: "awake" },
+              { name: "two", profile: "busy", status: "asleep" },
+            ],
+          }),
+        );
+      }
+      return called(0, JSON.stringify({ sandboxes: [] }));
+    });
+    const status = await ControlPlaneSandboxes.status(CONTROL_PLANE, { fetch: plane.fetch });
+    expect(status.sandboxes.map((sandbox) => [sandbox.name, sandbox.profile])).toEqual([
+      ["one", "busy"],
+      ["two", "busy"],
+    ]);
+    expect(status.error).toBeNull();
   });
 
   it("says why the profiles could not be listed", async () => {

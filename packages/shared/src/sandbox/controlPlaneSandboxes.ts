@@ -74,10 +74,11 @@ export async function status(
   options?: ControlPlaneSandboxOptions,
 ): Promise<SandboxStatusResult> {
   const get = fetchOf(options);
-  const [profileRes, lsRes] = await Promise.all([
-    callControlPlane(controlPlane, { argv: ["profile", "ls", "--json"] }, get),
-    callControlPlane(controlPlane, { argv: ["ls", "--json"] }, get),
-  ]);
+  const profileRes = await callControlPlane(
+    controlPlane,
+    { argv: ["profile", "ls", "--json"] },
+    get,
+  );
   const parsedProfiles = parseProfileListOutput(profileRes.stdout);
   if (profileRes.exit !== 0 && parsedProfiles.profiles.length === 0) {
     return {
@@ -90,7 +91,22 @@ export async function status(
       error: controlPlaneError(profileRes, "Failed to list the control plane's profiles."),
     };
   }
-  const sandboxes = parseSandboxListOutput(lsRes.stdout, parsedProfiles.profiles);
+  // A control plane answers `ls` for the profile it is asked about only (its default without
+  // one), so each of its profiles is asked, all at once.
+  const listed = await Promise.all(
+    parsedProfiles.profiles.map((profile) =>
+      callControlPlane(controlPlane, { profile: profile.name, argv: ["ls", "--json"] }, get),
+    ),
+  );
+  const seen = new Set<string>();
+  const sandboxes = listed
+    .flatMap((lsRes) => parseSandboxListOutput(lsRes.stdout, parsedProfiles.profiles))
+    .filter((sandbox) => {
+      if (seen.has(sandbox.name)) return false;
+      seen.add(sandbox.name);
+      return true;
+    });
+  const failed = listed.find((lsRes) => lsRes.exit !== 0);
   return {
     available: true,
     sbxPath: controlPlane.url,
@@ -99,8 +115,8 @@ export async function status(
     profiles: parsedProfiles.profiles,
     sandboxes,
     error:
-      lsRes.exit !== 0 && sandboxes.length === 0
-        ? controlPlaneError(lsRes, "Failed to list the control plane's sandboxes.")
+      failed && sandboxes.length === 0
+        ? controlPlaneError(failed, "Failed to list the control plane's sandboxes.")
         : null,
   };
 }
