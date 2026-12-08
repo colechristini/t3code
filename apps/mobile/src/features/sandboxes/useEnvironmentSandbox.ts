@@ -22,7 +22,6 @@ export function useEnvironmentSandbox(
   connectionPhase: EnvironmentConnectionPhase,
 ): EnvironmentSandbox | null {
   const { sandboxEnvironments } = useSandboxPreferences();
-  const { host } = useSandboxHost();
   const [failedEnvironmentId, setFailedEnvironmentId] = useState<EnvironmentId | null>(null);
   const nextFailedEnvironmentId =
     environmentId === null || connectionPhase === "connected"
@@ -35,9 +34,8 @@ export function useEnvironmentSandbox(
   if (nextFailedEnvironmentId !== failedEnvironmentId) {
     setFailedEnvironmentId(nextFailedEnvironmentId);
   }
-  const status = useSandboxStatus(
-    nextFailedEnvironmentId !== null && host !== null ? host.environmentId : null,
-  );
+  const { host } = useSandboxHost({ idle: nextFailedEnvironmentId === null });
+  const status = useSandboxStatus(host === null ? null : host.environmentId);
   const operation = useAtomValue(sandboxOperationAtom);
   if (environmentId === null || connectionPhase === "connected") return null;
   return resolveEnvironmentSandbox({

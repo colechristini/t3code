@@ -21,18 +21,19 @@ export function useSandboxPreferences() {
 /**
  * Where sandbox requests go: the control plane itself, asked from this device, when one is set
  * (`CONTROL_PLANE_SANDBOX_HOST`); otherwise the connected environment whose server runs them,
- * and the ones that could take over. An environment that cannot answer them is passed over for
- * the next one.
+ * passing over one that cannot answer. Finding that out asks an environment for its sandboxes,
+ * so a screen that seldom needs a host passes `idle` until it does, and gets none.
  */
-export function useSandboxHost() {
+export function useSandboxHost(options?: { readonly idle?: boolean }) {
   const { environments } = useEnvironments();
   const { controlPlaneUrl, hostEnvironmentId, sandboxEnvironments } = useSandboxPreferences();
   const controlPlane = normalizeSandboxControlPlaneUrl(controlPlaneUrl);
+  const idle = options?.idle === true;
   const selection = {
-    environments,
+    environments: idle ? [] : environments,
     preferredEnvironmentId: hostEnvironmentId,
     sandboxEnvironments,
-    controlPlaneUrl: controlPlane,
+    controlPlaneUrl: idle ? null : controlPlane,
   };
   // In direct mode no environment is asked, so none needs to be tried.
   const order =
