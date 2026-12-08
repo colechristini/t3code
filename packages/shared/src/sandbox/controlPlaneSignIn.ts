@@ -282,27 +282,27 @@ async function finishControlPlaneSignIn(
   throw failure("The sign-in code expired. Start again.");
 }
 
-/** A new token from the refresh token; null when the issuer no longer takes it. */
+/**
+ * A new token from the refresh token; null when the issuer no longer takes it. Fails, keeping
+ * nothing from it, when the issuer could not be asked (offline, or it answered with a 5xx).
+ */
 async function refreshControlPlaneSession(
   session: ControlPlaneSession,
   get: ControlPlaneFetch = fetch,
   now: () => number = Date.now,
 ): Promise<ControlPlaneSession | null> {
   if (!session.refreshToken) return null;
-  try {
-    const { tokenEndpoint } = await discover(session.issuer, get);
-    if (!tokenEndpoint) return null;
-    const response = await postForm(get, tokenEndpoint, {
-      grant_type: "refresh_token",
-      refresh_token: session.refreshToken,
-      client_id: session.clientId,
-    });
-    const answer = await readJson(response);
-    if (!response.ok || answer.error) return null;
-    return sessionFrom(session.url, session, answer, now(), session);
-  } catch {
-    return null;
-  }
+  const { tokenEndpoint } = await discover(session.issuer, get);
+  if (!tokenEndpoint) throw failure(`${session.issuer} could not renew the sign-in.`);
+  const response = await postForm(get, tokenEndpoint, {
+    grant_type: "refresh_token",
+    refresh_token: session.refreshToken,
+    client_id: session.clientId,
+  });
+  if (response.status >= 500) throw failure(`${session.issuer} could not renew the sign-in.`);
+  const answer = await readJson(response);
+  if (!response.ok || answer.error) return null;
+  return sessionFrom(session.url, session, answer, now(), session);
 }
 
 /** What a sandbox request carries for this sign-in. */
@@ -369,11 +369,17 @@ export function createControlPlaneSignIns(options: {
   const renew = (session: ControlPlaneSession): Promise<ControlPlaneSession | null> => {
     const running = renewing.get(session.url);
     if (running) return running;
+    // Only a refusal ends the sign-in: one the issuer could not be asked about is kept, and used
+    // while it is still good, to be renewed on the next request.
     const next = refreshControlPlaneSession(session, get, now)
-      .then(async (fresh) => {
-        await options.store.write(session.url, fresh);
-        return fresh;
-      })
+      .then(
+        async (fresh) => {
+          await options.store.write(session.url, fresh);
+          return fresh;
+        },
+        () =>
+          session.expiresAt === undefined || session.expiresAt > now() / 1000 ? session : null,
+      )
       .finally(() => renewing.delete(session.url));
     renewing.set(session.url, next);
     return next;

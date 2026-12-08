@@ -141,6 +141,24 @@ describe("control plane sign-in", () => {
     expect(kept.has(ending.url)).toBe(false);
   });
 
+  it("keeps a sign-in it could not renew because the issuer was not reachable", async () => {
+    const now = 2_000_000_000_000;
+    const { fetch } = world([() => json({ error: "unavailable" }, 503)]);
+    const { kept, store } = memoryStore();
+    const ending: ControlPlaneSession = {
+      url: "https://sbx.example.com",
+      issuer: "https://auth.example.com",
+      clientId: "cli",
+      token: jwt({ exp: now / 1000 + 30 }),
+      refreshToken: "refresh",
+      expiresAt: now / 1000 + 30,
+    };
+    kept.set(ending.url, ending);
+    const signIns = createControlPlaneSignIns({ store, fetch, now: () => now });
+    expect(await signIns.session(ending.url)).toEqual(ending);
+    expect(kept.get(ending.url)).toEqual(ending);
+  });
+
   it("reads a token's expiry", () => {
     expect(tokenExpiry(jwt({ exp: 42 }))).toBe(42);
     expect(tokenExpiry("opaque")).toBeUndefined();
