@@ -225,7 +225,7 @@ export function parseProfileSettingsDocument(stdout: string): {
       from: String(entry.from ?? ""),
       changeable: entry.changeable === true,
       ...(entry.scope === "yours" || entry.scope === "team" || entry.scope === null
-        ? { scope: entry.scope }
+        ? { scope: entry.scope as "yours" | "team" | null }
         : {}),
       ...(typeof entry.about === "string" ? { about: entry.about } : {}),
     })),

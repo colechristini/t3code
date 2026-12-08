@@ -280,7 +280,7 @@ const make = Effect.gen(function* () {
   /** The provider asked for a new sandbox, if any: a name as `sbx up --provider` takes it. */
   const requestedProvider = (input: SandboxEnsureInput) => {
     const provider = input.provider?.trim() ?? "";
-    if (!provider) return Effect.succeed(undefined);
+    if (!provider) return Effect.undefined;
     return /^[a-z][a-z0-9-]{0,31}$/.test(provider)
       ? Effect.succeed(provider)
       : Effect.fail(new SandboxOperationError({ message: `"${provider}" is not a provider.` }));
