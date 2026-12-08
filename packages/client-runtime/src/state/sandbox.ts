@@ -155,32 +155,6 @@ export function createSandboxEnvironmentAtoms<R, ER>(
       onSuccess: (target, registry) =>
         Effect.sync(() => invalidateStatus(registry, target.environmentId, true)),
     }),
-    /** Whether the environment's server is signed in to a control plane, and as whom. */
-    controlPlaneSignInState: createEnvironmentRpcQueryAtomFamily(runtime, {
-      label: "sandbox:control-plane-sign-in",
-      tag: WS_METHODS.sandboxControlPlaneSignInState,
-      staleTimeMs: 30_000,
-      idleTtlMs: 2 * 60_000,
-      refreshTrigger: ({ environmentId }) => statusRevisionAtom(environmentId),
-    }),
-    /** Begins the server's sign-in: the code to show, and where to approve it. */
-    startControlPlaneSignIn: createEnvironmentRpcCommand(runtime, {
-      label: "sandbox:control-plane-sign-in-start",
-      tag: WS_METHODS.sandboxControlPlaneSignInStart,
-    }),
-    /** Waits for the sign-in begun to be approved. */
-    finishControlPlaneSignIn: createEnvironmentRpcCommand(runtime, {
-      label: "sandbox:control-plane-sign-in-finish",
-      tag: WS_METHODS.sandboxControlPlaneSignInFinish,
-      onSuccess: (target, registry) =>
-        Effect.sync(() => invalidateStatus(registry, target.environmentId, true)),
-    }),
-    signOutOfControlPlane: createEnvironmentRpcCommand(runtime, {
-      label: "sandbox:control-plane-sign-out",
-      tag: WS_METHODS.sandboxControlPlaneSignOut,
-      onSuccess: (target, registry) =>
-        Effect.sync(() => invalidateStatus(registry, target.environmentId, true)),
-    }),
     ensure: createEnvironmentRpcStreamCommand(runtime, {
       label: "sandbox:ensure",
       tag: WS_METHODS.sandboxEnsure,
