@@ -21,9 +21,6 @@ import {
   createEnvironmentRpcStreamCommand,
 } from "./runtime.ts";
 
-/** The Clerk JWT template an sbxctl control plane takes (aud "sbx", with the verified email). */
-export const SANDBOX_CONTROL_PLANE_CLERK_TEMPLATE = "sbx";
-
 /** A control plane address as a person typed it, or null when it is blank. */
 export function normalizeSandboxControlPlaneUrl(url: string | null | undefined): string | null {
   const trimmed = url?.trim().replace(/\/+$/, "") ?? "";
@@ -33,7 +30,8 @@ export function normalizeSandboxControlPlaneUrl(url: string | null | undefined):
 /**
  * Sandbox requests to one environment's server, which runs `sbx` itself or hands the request to
  * an sbxctl control plane. `controlPlane` resolves what a request carries to use the control
- * plane: undefined when none is set, and a rejection when one is set and nobody is signed in.
+ * plane: undefined when none is set. A control plane without a token is signed in to by the
+ * server itself.
  */
 export function createSandboxEnvironmentAtoms<R, ER>(
   runtime: Atom.AtomRuntime<EnvironmentRegistry | R, ER>,
@@ -154,6 +152,32 @@ export function createSandboxEnvironmentAtoms<R, ER>(
           Effect.flatMap((payload) => requestGuarded(WS_METHODS.sandboxSetProfileSetting, payload)),
         ),
       // The settings shown, and the profiles (a team change can move where they run), anew.
+      onSuccess: (target, registry) =>
+        Effect.sync(() => invalidateStatus(registry, target.environmentId, true)),
+    }),
+    /** Whether the environment's server is signed in to a control plane, and as whom. */
+    controlPlaneSignInState: createEnvironmentRpcQueryAtomFamily(runtime, {
+      label: "sandbox:control-plane-sign-in",
+      tag: WS_METHODS.sandboxControlPlaneSignInState,
+      staleTimeMs: 30_000,
+      idleTtlMs: 2 * 60_000,
+      refreshTrigger: ({ environmentId }) => statusRevisionAtom(environmentId),
+    }),
+    /** Begins the server's sign-in: the code to show, and where to approve it. */
+    startControlPlaneSignIn: createEnvironmentRpcCommand(runtime, {
+      label: "sandbox:control-plane-sign-in-start",
+      tag: WS_METHODS.sandboxControlPlaneSignInStart,
+    }),
+    /** Waits for the sign-in begun to be approved. */
+    finishControlPlaneSignIn: createEnvironmentRpcCommand(runtime, {
+      label: "sandbox:control-plane-sign-in-finish",
+      tag: WS_METHODS.sandboxControlPlaneSignInFinish,
+      onSuccess: (target, registry) =>
+        Effect.sync(() => invalidateStatus(registry, target.environmentId, true)),
+    }),
+    signOutOfControlPlane: createEnvironmentRpcCommand(runtime, {
+      label: "sandbox:control-plane-sign-out",
+      tag: WS_METHODS.sandboxControlPlaneSignOut,
       onSuccess: (target, registry) =>
         Effect.sync(() => invalidateStatus(registry, target.environmentId, true)),
     }),
