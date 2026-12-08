@@ -116,9 +116,13 @@ test(
 
       awake = false;
       await sandbox.stop();
-      const wake = screen.getByRole("button", "Wake sandbox", { exact: true });
-      await wake.waitFor({ timeout: 45_000 });
+      // Offered once the server has been gone a while, whatever the banner says of it.
+      await screen
+        .getByRole("button", "Disconnect server", { exact: true })
+        .waitFor({ timeout: 45_000 });
       await app.screenshot("sandbox-asleep-read-thread");
+      const wake = screen.getByRole("button", "Wake sandbox", { exact: true });
+      await expect(wake).toBeVisible();
 
       // A thread with nothing kept here has no history to show until its sandbox is awake.
       await app.open(pathOf(unread));
