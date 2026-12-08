@@ -61,6 +61,7 @@ const JsonSandboxEntrySchema = Schema.Struct({
   repo: Schema.optional(Schema.NullOr(Schema.String)),
   branch: Schema.optional(Schema.NullOr(Schema.String)),
   kind: Schema.optional(Schema.NullOr(Schema.String)),
+  s3EnvironmentId: Schema.optional(Schema.NullOr(Schema.String)),
 });
 
 const JsonSandboxListSchema = Schema.Union([
@@ -299,12 +300,14 @@ function enrichSandboxEntry(
     readonly repo: string | null;
     readonly branch: string | null;
     readonly kind: string | null;
+    readonly environmentId?: string | null | undefined;
   },
   profiles: ReadonlyArray<SandboxProfileInfo>,
 ): SandboxEntry {
   const profileInfo = profiles.find((profile) => profile.name === raw.profile);
   const hasT3Plugin = profileInfo?.hasT3Plugin ?? false;
   const hasSshPlugin = profileInfo?.hasSshPlugin ?? false;
+  const environmentId = raw.environmentId?.trim();
   return {
     name: raw.name,
     profile: raw.profile,
@@ -317,6 +320,7 @@ function enrichSandboxEntry(
     sshHost: hasSshPlugin ? `sbx-${raw.name}` : null,
     hasT3Plugin,
     hasSshPlugin,
+    ...(environmentId ? { environmentId } : {}),
   };
 }
 
@@ -358,6 +362,7 @@ export function parseSandboxListOutput(
             repo: entry.repo ?? null,
             branch: entry.branch ?? null,
             kind: entry.kind ?? null,
+            environmentId: entry.s3EnvironmentId,
           },
           profiles,
         );

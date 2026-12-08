@@ -39,6 +39,12 @@ export const SandboxEntry = Schema.Struct({
   sshHost: Schema.NullOr(Schema.String),
   hasT3Plugin: Schema.Boolean,
   hasSshPlugin: Schema.Boolean,
+  /**
+   * The sandbox's own S3 server as S3 Connect knows it (sbxctl's `s3` plugin): the saved
+   * connection with this ID is the sandbox. Absent when it is not linked, or from a server or
+   * `sbx` that does not say.
+   */
+  environmentId: Schema.optional(Schema.String),
 });
 export type SandboxEntry = typeof SandboxEntry.Type;
 

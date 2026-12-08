@@ -6,6 +6,7 @@ import {
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { buildProjectCreateCommand } from "@t3tools/client-runtime/operations/projects";
 import {
+  executeAtomQuery,
   isAtomCommandInterrupted,
   runAtomCommand,
   squashAtomCommandFailure,
@@ -19,6 +20,7 @@ import {
 import {
   findCatalogEnvironmentForSandboxConnection,
   matchSandboxConnectedEnvironment,
+  type SandboxConnectionIdentity,
 } from "@t3tools/client-runtime/state/sandbox-logic";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import {
@@ -547,7 +549,23 @@ function projectTitleFromWorkdir(workdir: string, sandboxName: string): string {
   return !segment || segment === "work" ? sandboxName : segment;
 }
 
-async function rememberSandboxEnvironment(
+/**
+ * The sandbox a host lists as an S3 Connect environment, asking the host when it has not said
+ * yet. Null when it lists none, or cannot be asked.
+ */
+export async function findSandboxForEnvironment(
+  hostEnvironmentId: EnvironmentId,
+  environmentId: EnvironmentId,
+): Promise<SandboxEntry | null> {
+  const status = await executeAtomQuery(appAtomRegistry, sandboxStatusAtom(hostEnvironmentId), {
+    reportFailure: false,
+    reportDefect: false,
+  });
+  if (status._tag !== "Success") return null;
+  return status.value.sandboxes.find((sandbox) => sandbox.environmentId === environmentId) ?? null;
+}
+
+export async function rememberSandboxEnvironment(
   environmentId: EnvironmentId,
   sandboxName: string,
 ): Promise<void> {
@@ -721,7 +739,7 @@ async function connectAndPrepareSandboxEnvironment(input: {
  * checkout when there is one. Null means it has to be woken or connected first.
  */
 export function findLiveSandboxWorkspace(
-  sandbox: Pick<SandboxEntry, "name" | "sshHost">,
+  sandbox: SandboxConnectionIdentity,
 ): PreparedSandboxWorkspace | null {
   const environmentId = sandboxConnectedEnvironmentId(sandbox);
   if (environmentId === null || !environmentIsLive(environmentId)) return null;
@@ -733,12 +751,17 @@ export function findLiveSandboxWorkspace(
   return project ? { environmentId, project, sandboxName: sandbox.name } : null;
 }
 
-/** The saved environment that reaches a sandbox: the one remembered for it, else one that matches. */
+/**
+ * The saved environment that reaches a sandbox: its S3 Connect environment when its host names
+ * one, then the one remembered for it, else one that matches.
+ */
 export function findSandboxEnvironmentId(input: {
-  readonly sandbox: Pick<SandboxEntry, "name" | "sshHost">;
+  readonly sandbox: SandboxConnectionIdentity;
   readonly entries: ReadonlyMap<EnvironmentId, ConnectionCatalogEntry>;
   readonly sandboxEnvironments: Readonly<Record<string, string>>;
 }): EnvironmentId | null {
+  const linked = input.sandbox.environmentId as EnvironmentId | undefined;
+  if (linked && input.entries.has(linked)) return linked;
   const remembered = Object.entries(input.sandboxEnvironments).find(
     ([environmentId, name]) =>
       name === input.sandbox.name && input.entries.has(environmentId as EnvironmentId),
@@ -748,9 +771,7 @@ export function findSandboxEnvironmentId(input: {
     : matchSandboxConnectedEnvironment(input.sandbox, input.entries);
 }
 
-function sandboxConnectedEnvironmentId(
-  sandbox: Pick<SandboxEntry, "name" | "sshHost">,
-): EnvironmentId | null {
+function sandboxConnectedEnvironmentId(sandbox: SandboxConnectionIdentity): EnvironmentId | null {
   return findSandboxEnvironmentId({
     sandbox,
     entries: appAtomRegistry.get(environmentCatalog.catalogValueAtom).entries,
@@ -902,9 +923,7 @@ export async function buildSandboxBaseImage(input: {
  * After a sandbox is removed: drops its saved environment when no chats would be lost with it,
  * and stops tracking it. One that still holds chats stays, so they remain readable.
  */
-export async function forgetRemovedSandbox(
-  sandbox: Pick<SandboxEntry, "name" | "sshHost">,
-): Promise<void> {
+export async function forgetRemovedSandbox(sandbox: SandboxConnectionIdentity): Promise<void> {
   const environmentId = sandboxConnectedEnvironmentId(sandbox);
   if (environmentId === null) return;
   const threadCount = appAtomRegistry.get(

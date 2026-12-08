@@ -34,6 +34,7 @@ import {
   resolveSandboxSleepState,
   selectDisconnectedConnectableSandboxes,
   validateSandboxImageCommands,
+  type SandboxConnectionIdentity,
   type SandboxSleepState,
 } from "@t3tools/client-runtime/state/sandbox-logic";
 import { msg } from "gt-react";
@@ -684,7 +685,7 @@ function summarizeDraftChatTitle(
 
 /** Collects live threads and drafts targeting a sandbox, ordered by activity and recency. */
 export function collectConnectedChatsForSandbox(input: {
-  readonly sandbox: Pick<SandboxEntry, "name" | "sshHost">;
+  readonly sandbox: SandboxConnectionIdentity;
   readonly catalogEntries: ReadonlyMap<EnvironmentId, ConnectionCatalogEntry>;
   readonly hostEnvironmentId?: EnvironmentId | null;
   readonly threads: ReadonlyArray<SandboxConnectedChatThreadLike>;
@@ -695,6 +696,7 @@ export function collectConnectedChatsForSandbox(input: {
     findMatchingSandboxEnvironmentIds({
       sandboxName: input.sandbox.name,
       sshHost: input.sandbox.sshHost ?? null,
+      environmentId: input.sandbox.environmentId,
       catalogEntries: input.catalogEntries,
       hostEnvironmentId: input.hostEnvironmentId ?? null,
     }),

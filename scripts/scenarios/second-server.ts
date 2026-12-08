@@ -17,16 +17,21 @@ import { prepareHome, SCENARIO_MACHINE_ENV, start } from "./start-app.ts";
 export const SECOND_HOME = `${T3_HOME}-second-environment`;
 
 /** A second server on its own T3 home, running until interrupted. `--dev-url` admits the web
- * origin through CORS and registers the replay agent; `paired` gets the Add environment input. */
+ * origin through CORS and registers the replay agent; `paired` gets the Add environment input.
+ * With `resume`, it comes back at the address it had with the home it left, as a machine that
+ * was off: what was paired with it reconnects. */
 const runSecondServer = Effect.fn("scenario.secondServer")(function* (
   devUrl: string,
   paired: (target: { readonly host: string; readonly token: string }) => void,
+  resume?: { readonly host: string },
 ) {
   const path = yield* Path.Path;
   const node = yield* HostProcess.ExecutablePath;
   const hostEnvironment = yield* HostProcess.Environment;
-  const port = yield* (yield* NetService.NetService).reserveLoopbackPort();
-  yield* prepareHome(SECOND_HOME);
+  const port = resume
+    ? Number(new URL(resume.host).port)
+    : yield* (yield* NetService.NetService).reserveLoopbackPort();
+  if (!resume) yield* prepareHome(SECOND_HOME);
   const token = yield* Deferred.make<string>();
   const server = yield* start({
     cwd: APP_DIR,
@@ -68,11 +73,14 @@ const runSecondServer = Effect.fn("scenario.secondServer")(function* (
   return yield* Effect.never;
 });
 
-/** Starts the second server for the web app at `devUrl`. `ready` settles with its pairing input. */
-export function startSecondServer(devUrl: string) {
+/**
+ * Starts the second server for the web app at `devUrl`. `ready` settles with its pairing input.
+ * `resume` starts it again where a stopped one was.
+ */
+export function startSecondServer(devUrl: string, resume?: { readonly host: string }) {
   const pairing = Promise.withResolvers<{ readonly host: string; readonly token: string }>();
   const server = Effect.runFork(
-    runSecondServer(devUrl, pairing.resolve).pipe(
+    runSecondServer(devUrl, pairing.resolve, resume).pipe(
       Effect.scoped,
       Effect.provide([NodeServices.layer, NetService.layer]),
     ),

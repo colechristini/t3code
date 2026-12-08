@@ -4,6 +4,7 @@ import {
   squashAtomCommandFailure,
   type AtomCommandResult,
 } from "@t3tools/client-runtime/state/runtime";
+import type { SandboxConnectionIdentity } from "@t3tools/client-runtime/state/sandbox-logic";
 import {
   AuthOrchestrationOperateScope,
   type EnvironmentId,
@@ -38,7 +39,7 @@ export function useSandboxConnections() {
   const entries = useAtomValue(environmentCatalog.catalogValueAtom).entries;
   const { presentationById } = useEnvironments();
   const { sandboxEnvironments } = useSandboxPreferences();
-  return (sandbox: Pick<SandboxEntry, "name" | "sshHost">) => {
+  return (sandbox: SandboxConnectionIdentity) => {
     const environmentId = findSandboxEnvironmentId({ sandbox, entries, sandboxEnvironments });
     return {
       environmentId,

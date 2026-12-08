@@ -26,6 +26,7 @@ import {
 import {
   findCatalogEnvironmentForSandboxConnection,
   matchSandboxConnectedEnvironment,
+  sandboxListedAwakeLostConnection,
 } from "@t3tools/client-runtime/state/sandbox-logic";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/shell";
 import {
@@ -1081,13 +1082,18 @@ export function useSandboxSleepStates(
       presentation?.connection.phase !== "connected" &&
       ((isSandboxAsleepErrorMessage(presentation?.connection.error) &&
         sandboxStatus !== "asleep") ||
-        (isSandboxDeletedErrorMessage(presentation?.connection.error) && sandboxStatus !== null))
+        (isSandboxDeletedErrorMessage(presentation?.connection.error) && sandboxStatus !== null) ||
+        sandboxListedAwakeLostConnection({
+          sandboxStatus,
+          connectionPhase: presentation?.connection.phase ?? null,
+          isWaking: wakingNames.has(name),
+        }))
     ) {
       statusRefreshTarget = name;
     }
   }
 
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- refreshes cached sbx status once when SSH reports a sandbox is asleep or deleted
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- refreshes cached sbx status once when a sandbox's connection says, or its loss suggests, that it is asleep or deleted
   useEffect(() => {
     if (hostEnvironmentId === null || statusRefreshTarget === null) return;
     const key = `${hostEnvironmentId}:${statusRefreshTarget}`;

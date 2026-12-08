@@ -189,9 +189,14 @@ export function isSandboxCatalogEntry(entry: ConnectionCatalogEntry): boolean {
   return extractSandboxNameFromCatalogEntry(entry) !== null;
 }
 
+/** What ties a listed sandbox to a saved connection: its S3 Connect environment, SSH host and name. */
+export type SandboxConnectionIdentity = Pick<SandboxEntry, "name" | "sshHost" | "environmentId">;
+
 export function findMatchingSandboxEnvironmentIds(input: {
   readonly sandboxName: string;
   readonly sshHost?: string | null;
+  /** The sandbox's S3 Connect environment, when its list entry names one. */
+  readonly environmentId?: string | null | undefined;
   readonly catalogEntries: ReadonlyMap<EnvironmentId, ConnectionCatalogEntry>;
   readonly hostEnvironmentId?: EnvironmentId | null;
 }): EnvironmentId[] {
@@ -201,7 +206,11 @@ export function findMatchingSandboxEnvironmentIds(input: {
     if (environmentId === input.hostEnvironmentId) continue;
     if (entry.target._tag === "PrimaryConnectionTarget") continue;
     const extractedName = extractSandboxNameFromCatalogEntry(entry);
-    if (extractedName === input.sandboxName || catalogEntryHasSshHost(entry, expectedSshHost)) {
+    if (
+      environmentId === input.environmentId ||
+      extractedName === input.sandboxName ||
+      catalogEntryHasSshHost(entry, expectedSshHost)
+    ) {
       matched.push(environmentId);
     }
   }
@@ -213,7 +222,7 @@ export function findMatchingSandboxEnvironmentIds(input: {
  * have a matching connection entry in the client's catalog, preserving input order.
  */
 export function selectDisconnectedConnectableSandboxes<
-  T extends Pick<SandboxEntry, "name" | "sshHost" | "hasSshPlugin" | "hasT3Plugin">,
+  T extends SandboxConnectionIdentity & Pick<SandboxEntry, "hasSshPlugin" | "hasT3Plugin">,
 >(input: {
   readonly sandboxes: ReadonlyArray<T>;
   readonly catalogEntries: ReadonlyMap<EnvironmentId, ConnectionCatalogEntry>;
@@ -225,17 +234,26 @@ export function selectDisconnectedConnectableSandboxes<
       findMatchingSandboxEnvironmentIds({
         sandboxName: sandbox.name,
         sshHost: sandbox.sshHost ?? null,
+        environmentId: sandbox.environmentId,
         catalogEntries: input.catalogEntries,
         hostEnvironmentId: input.hostEnvironmentId ?? null,
       }).length === 0,
   );
 }
 
-/** The saved connection that reaches a sandbox: by its SSH host first, then by its label. */
+/**
+ * The saved connection that reaches a sandbox: its S3 Connect environment when the list names
+ * one, then by its SSH host, then by its label.
+ */
 export function matchSandboxConnectedEnvironment(
-  sandbox: Pick<SandboxEntry, "name" | "sshHost">,
+  sandbox: SandboxConnectionIdentity,
   entries: ReadonlyMap<EnvironmentId, ConnectionCatalogEntry>,
 ): EnvironmentId | null {
+  if (sandbox.environmentId) {
+    const linkedId = sandbox.environmentId as EnvironmentId;
+    const linked = entries.get(linkedId);
+    if (linked?.enabled && linked.unsupportedReason === undefined) return linkedId;
+  }
   for (const [environmentId, entry] of entries) {
     if (!entry.enabled || entry.unsupportedReason !== undefined) continue;
     if (sandbox.sshHost && catalogEntryHasSshHost(entry, sandbox.sshHost)) {
@@ -353,6 +371,22 @@ export function isSandboxAsleepErrorMessage(error: string | null | undefined): b
 export function isSandboxDeletedErrorMessage(error: string | null | undefined): boolean {
   if (!error) return false;
   return SANDBOX_DELETED_ERROR_PATTERNS.some((pattern) => pattern.test(error));
+}
+
+/**
+ * A sandbox the cached list still calls awake whose connection is gone: it may have gone to
+ * sleep since, which a relay connection never says, so the list is worth reading again.
+ */
+export function sandboxListedAwakeLostConnection(input: {
+  readonly sandboxStatus: SandboxEntry["status"] | null | undefined;
+  readonly connectionPhase: EnvironmentConnectionPresentation["phase"] | null | undefined;
+  readonly isWaking?: boolean | undefined;
+}): boolean {
+  return (
+    input.sandboxStatus === "awake" &&
+    !input.isWaking &&
+    (input.connectionPhase === "reconnecting" || input.connectionPhase === "error")
+  );
 }
 
 /**

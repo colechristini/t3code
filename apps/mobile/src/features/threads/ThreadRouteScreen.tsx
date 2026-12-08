@@ -70,6 +70,8 @@ import { useThreadShell } from "../../state/entities";
 import { NATIVE_LIQUID_GLASS_SUPPORTED } from "../../native/native-glass";
 import { connectionTone } from "../connection/connectionTone";
 import { runtimeConnectionErrorText } from "../connection/environmentStatusText";
+import type { EnvironmentSandbox } from "../sandboxes/sandbox-presentation";
+import { useEnvironmentSandbox } from "../sandboxes/useEnvironmentSandbox";
 import {
   useRemoteConnections,
   useRemoteConnectionStatus,
@@ -362,24 +364,41 @@ function ThreadUnavailableScreen(props: {
 function ThreadConnectionWaitScreen(props: {
   readonly environment: string;
   readonly connecting: boolean;
+  /** The sandbox behind the environment, when it is one: asleep, it is woken, not retried. */
+  readonly sandbox: EnvironmentSandbox | null;
   readonly onRetry: () => void;
   readonly onOpenConnections: () => void;
 }) {
   const gt = useGT();
+  const sandbox = props.sandbox?.name ?? "";
+  const waking = props.sandbox?.state === "waking";
+  const asleep = props.sandbox?.state === "asleep";
   return (
     <ThreadRouteMessage
       title={
-        props.connecting
-          ? gt`Connecting to ${{ environment: props.environment }}`
-          : gt`Can't reach ${{ environment: props.environment }}`
+        waking
+          ? gt`Waking ${{ sandbox }}…`
+          : asleep
+            ? gt`${{ sandbox }} is asleep`
+            : props.connecting
+              ? gt`Connecting to ${{ environment: props.environment }}`
+              : gt`Can't reach ${{ environment: props.environment }}`
       }
-      detail={gt`The thread opens once it connects.`}
+      detail={asleep ? gt`Wake it to open this thread.` : gt`The thread opens once it connects.`}
       subtitle={props.environment}
     >
       <ThreadRouteButton
         tone="primary"
-        label={props.connecting ? gt`Retrying…` : gt`Retry`}
-        busy={props.connecting}
+        label={
+          waking
+            ? gt`Waking…`
+            : asleep
+              ? gt`Wake sandbox`
+              : props.connecting
+                ? gt`Retrying…`
+                : gt`Retry`
+        }
+        busy={waking || (props.connecting && !asleep)}
         onPress={props.onRetry}
       />
       <ThreadRouteButton
@@ -475,6 +494,7 @@ function LiveThreadRouteController(props: ThreadRouteScreenProps) {
   const routeName = useRoute().name;
   const routeConnectionState =
     routeEnvironmentRuntime?.connectionState ?? (environmentId ? "available" : connectionState);
+  const routeSandbox = useEnvironmentSandbox(environmentId, routeConnectionState);
   const routeThreadKey =
     environmentId !== null && threadIdRaw !== null
       ? scopedThreadKey(environmentId, ThreadId.make(threadIdRaw))
@@ -618,6 +638,7 @@ function LiveThreadRouteController(props: ThreadRouteScreenProps) {
       <ThreadConnectionWaitScreen
         environment={routeEnvironment?.environmentLabel ?? environmentId}
         connecting={connectionWait === "connecting"}
+        sandbox={routeSandbox}
         onRetry={() => onReconnectEnvironment(environmentId)}
         onOpenConnections={() => {
           void navigation.navigate("Connections");
@@ -879,6 +900,7 @@ function ThreadRouteContent(
   const routeConnectionError = routeEnvironmentRuntime
     ? runtimeConnectionErrorText(routeEnvironmentRuntime, m)
     : null;
+  const routeSandbox = useEnvironmentSandbox(environmentId, routeConnectionState);
   const selectedThreadWithDraftSettings = selectedThread
     ? {
         ...selectedThread,
@@ -928,6 +950,12 @@ function ThreadRouteContent(
       return;
     }
     onReconnectEnvironment(environmentId);
+  };
+  // A queued message waits for the connection, which a sandbox asleep never makes by itself.
+  const sendMessageWakingSandbox: typeof composer.onSendMessage = async (...send) => {
+    const messageId = await composer.onSendMessage(...send);
+    if (messageId !== null && routeSandbox?.state === "asleep") handleReconnectEnvironment();
+    return messageId;
   };
 
   const gitActionProgressTarget = {
@@ -1386,6 +1414,7 @@ function ThreadRouteContent(
       connectionError: retryConnectionError,
       connectionState: routeConnectionState,
       connectionAwaitingApproval: routeEnvironmentRuntime?.connectionAwaitingApproval === true,
+      sandbox: routeSandbox,
     },
     m,
   );
@@ -1527,6 +1556,7 @@ function ThreadRouteContent(
         activePendingUserInputAnswers={requests.activePendingUserInputAnswers}
         respondingUserInputId={requests.respondingUserInputId}
         connectionStateLabel={routeConnectionState}
+        environmentSandbox={routeSandbox}
         historyControls={historyControls}
         activeThreadBusy={composer.activeThreadBusy}
         canStopThread={stopTarget !== null}
@@ -1561,7 +1591,7 @@ function ThreadRouteContent(
         onStopThread={handleRequestStopThread}
         missingWorkspace={missingWorkspace}
         onResumeQueue={composer.canResume && missingWorkspace === null ? handleResumeQueue : null}
-        onSendMessage={composer.onSendMessage}
+        onSendMessage={sendMessageWakingSandbox}
         offersSideChat={composer.sideChatUnavailableReason === null}
         onSendCommand={composer.onSendCommand}
         onReconnectEnvironment={handleReconnectEnvironment}

@@ -2,6 +2,7 @@ import type { EnvironmentConnectionPhase } from "@t3tools/client-runtime/connect
 import { msg } from "gt-react-native";
 
 import { m, type MessageResolver } from "../../i18n/messages";
+import type { EnvironmentSandbox } from "../sandboxes/sandbox-presentation";
 
 export interface FloatingStatusAction {
   readonly label: string;
@@ -37,6 +38,8 @@ export type FloatingWorkingStatus =
   | {
       readonly kind: "connection";
       readonly label: string;
+      /** A sandbox asleep, which is no failure: a moon stands in for the red dot. */
+      readonly asleep?: boolean;
       readonly onPress: () => void;
     };
 
@@ -46,12 +49,19 @@ export function connectionRetryLabel(
     readonly connectionError: string | null;
     readonly connectionState: EnvironmentConnectionPhase;
     readonly connectionAwaitingApproval?: boolean;
+    /** The sandbox behind the environment, when it is one this device knows. */
+    readonly sandbox?: EnvironmentSandbox | null;
   },
   resolve: MessageResolver = m,
 ): string | null {
   if (input.connectionState === "reconnecting" && input.connectionAwaitingApproval) {
     return resolve(msg("Awaiting device approval"));
   }
+  if (input.sandbox?.state === "waking") {
+    return resolve(msg`Waking ${{ sandbox: input.sandbox.name }}…`);
+  }
+  // Nothing reconnects a sandbox that is asleep: the floating status offers to wake it.
+  if (input.sandbox?.state === "asleep") return null;
   if (input.connectionState !== "connecting" && input.connectionState !== "reconnecting") {
     return null;
   }
@@ -65,10 +75,25 @@ export function connectionFloatingStatus(
     readonly connectionError: string | null;
     readonly connectionState: EnvironmentConnectionPhase;
     readonly environmentLabel: string | null;
+    /** The sandbox behind the environment, when it is one this device knows. */
+    readonly sandbox?: EnvironmentSandbox | null;
+    /** Reconnects the environment, waking it first when it is a sandbox. */
     readonly onReconnect: () => void;
   },
   resolve: MessageResolver = m,
 ): FloatingWorkingStatus | null {
+  if (input.connectionState !== "offline" && input.connectionState !== "unsupported") {
+    // The header says a sandbox is waking, so the composer's status slot does not jump.
+    if (input.sandbox?.state === "waking") return null;
+    if (input.sandbox?.state === "asleep" && input.connectionState !== "connected") {
+      return {
+        kind: "connection",
+        asleep: true,
+        label: resolve(msg("Sandbox asleep · Tap to wake")),
+        onPress: input.onReconnect,
+      };
+    }
+  }
   const environmentLabel = input.environmentLabel ?? resolve(msg("Environment"));
   const unavailable = (label: string): FloatingWorkingStatus => ({
     kind: "connection",

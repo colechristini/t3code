@@ -10,6 +10,7 @@ import {
   filterSandboxes,
   newSandboxEnsureInput,
   projectSandboxImageInput,
+  resolveEnvironmentSandbox,
   resolveSandboxHost,
   sandboxNameError,
   sandboxSourceLabel,
@@ -153,6 +154,44 @@ describe("resolveSandboxHost", () => {
         preferredEnvironmentId: undefined,
         sandboxEnvironments: {},
       }).host,
+    ).toBeNull();
+  });
+});
+
+describe("resolveEnvironmentSandbox", () => {
+  const environmentId = EnvironmentId.make("env-1");
+  const listed = [sandbox({ name: "api-fix", status: "asleep", environmentId })];
+
+  it("knows a sandbox this device never opened by the environment its host lists it as", () => {
+    expect(
+      resolveEnvironmentSandbox({
+        environmentId,
+        rememberedName: undefined,
+        sandboxes: listed,
+        wakingName: null,
+      }),
+    ).toEqual({ name: "api-fix", state: "asleep" });
+  });
+
+  it("stays the remembered sandbox, state unknown, while no host lists it, and says when it wakes", () => {
+    const remembered = { environmentId, rememberedName: "api-fix", sandboxes: null };
+    expect(resolveEnvironmentSandbox({ ...remembered, wakingName: null })).toEqual({
+      name: "api-fix",
+      state: null,
+    });
+    expect(resolveEnvironmentSandbox({ ...remembered, wakingName: "api-fix" })?.state).toBe(
+      "waking",
+    );
+  });
+
+  it("is no sandbox when neither this device nor its host says so", () => {
+    expect(
+      resolveEnvironmentSandbox({
+        environmentId: EnvironmentId.make("env-mac"),
+        rememberedName: undefined,
+        sandboxes: listed,
+        wakingName: null,
+      }),
     ).toBeNull();
   });
 });

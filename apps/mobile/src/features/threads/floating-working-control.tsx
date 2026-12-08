@@ -448,7 +448,16 @@ function FloatingStatusLabel(props: {
         onLayout={props.onLayout}
         onPress={props.status.onPress}
       >
-        <View className="h-2 w-2 rounded-full bg-red-500" />
+        {props.status.asleep ? (
+          <SymbolView
+            name="moon"
+            size={13}
+            tintColorClassName="accent-foreground"
+            type="monochrome"
+          />
+        ) : (
+          <View className="h-2 w-2 rounded-full bg-red-500" />
+        )}
         <Text
           className="max-w-[260px] shrink font-t3-medium text-xs text-foreground"
           numberOfLines={1}

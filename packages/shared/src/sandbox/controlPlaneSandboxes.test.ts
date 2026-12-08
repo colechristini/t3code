@@ -44,7 +44,13 @@ const PROFILES = JSON.stringify({
   ],
 });
 const SANDBOXES = JSON.stringify([
-  { name: "api-fix", profile: "team", status: "awake", repo: "https://github.com/acme/api.git" },
+  {
+    name: "api-fix",
+    profile: "team",
+    status: "awake",
+    repo: "https://github.com/acme/api.git",
+    s3EnvironmentId: "env-1",
+  },
 ]);
 
 const listing = (asked: Asked) =>
@@ -58,9 +64,10 @@ describe("control plane sandboxes", () => {
     expect(status.sbxPath).toBe("https://sbx.example.com");
     expect(status.defaultProfile).toBe("team");
     expect(status.profiles.map((profile) => profile.name)).toEqual(["team"]);
-    expect(status.sandboxes.map((sandbox) => [sandbox.name, sandbox.status])).toEqual([
-      ["api-fix", "awake"],
-    ]);
+    // The S3 Connect environment is how a client knows which saved connection is the sandbox.
+    expect(
+      status.sandboxes.map((sandbox) => [sandbox.name, sandbox.status, sandbox.environmentId]),
+    ).toEqual([["api-fix", "awake", "env-1"]]);
     expect(status.error).toBeNull();
     expect(
       plane.asked.map((one) => [one.path, one.authorization, one.body.profile, one.body.argv]),

@@ -82,6 +82,37 @@ export function resolveSandboxHost<Candidate extends SandboxHostCandidate>(input
   };
 }
 
+/** A saved environment that is a sandbox, as far as this device can tell. */
+export interface EnvironmentSandbox {
+  readonly name: string;
+  /** `waking` while this device wakes it; null while no host has listed it. */
+  readonly state: SandboxEntry["status"] | "waking" | null;
+}
+
+/**
+ * The sandbox behind a saved environment: the one a host lists as that S3 Connect environment,
+ * else the one this device opened as it. Null when it is no sandbox this device knows.
+ */
+export function resolveEnvironmentSandbox(input: {
+  readonly environmentId: EnvironmentId;
+  readonly rememberedName: string | undefined;
+  readonly sandboxes: ReadonlyArray<Pick<SandboxEntry, "name" | "status" | "environmentId">> | null;
+  /** The sandbox this device is waking right now, if any. */
+  readonly wakingName: string | null;
+}): EnvironmentSandbox | null {
+  const listed =
+    input.sandboxes?.find((sandbox) => sandbox.environmentId === input.environmentId) ??
+    input.sandboxes?.find((sandbox) => sandbox.name === input.rememberedName);
+  const name = listed?.name ?? input.rememberedName;
+  if (!name) return null;
+  return { name, state: input.wakingName === name ? "waking" : (listed?.status ?? null) };
+}
+
+/** Whether a connection that keeps failing may be a sandbox asleep, so its host is worth asking. */
+export function connectionMayBeAsleepSandbox(phase: string | null | undefined): boolean {
+  return phase === "reconnecting" || phase === "error";
+}
+
 /** Sandboxes matching the status filter and every word of the search, awake ones first. */
 export function filterSandboxes(input: {
   readonly sandboxes: ReadonlyArray<SandboxEntry>;

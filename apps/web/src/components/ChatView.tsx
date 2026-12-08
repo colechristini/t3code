@@ -3061,6 +3061,15 @@ export default function ChatView(props: ChatViewProps) {
   const handleCancelSandboxDispatch = useStableCallback(() => {
     sandboxDispatch.cancel();
   });
+  // A sandbox that is asleep has sent no history, so the timeline says why it is empty.
+  const sleepingSandboxPlaceholder =
+    activeEnvironmentUnavailable && activeSandboxName !== null
+      ? sandboxDispatch.busy || activeSandboxSleepState === "waking"
+        ? gt`Waking sandbox ${{ sandbox: activeSandboxName }}…`
+        : activeSandboxSleepState === "asleep"
+          ? gt`Wake ${{ sandbox: activeSandboxName }} to open this chat.`
+          : undefined
+      : undefined;
   const systemComposerBannerItems = useSystemComposerBanners({
     activeEnvironment,
     activeEnvironmentUnavailable,
@@ -4354,7 +4363,11 @@ export default function ChatView(props: ChatViewProps) {
                   onIsAtEndChange={onIsAtEndChangeStable}
                   onViewportAttach={attachTimelineViewport}
                   onFooterGrow={onTimelineFooterGrowStable}
-                  hideEmptyPlaceholder={isDraftHeroState || threadDetailLoading}
+                  hideEmptyPlaceholder={
+                    isDraftHeroState ||
+                    (threadDetailLoading && sleepingSandboxPlaceholder === undefined)
+                  }
+                  emptyPlaceholder={sleepingSandboxPlaceholder}
                   emptyPlaceholderInset={composerReservedHeight}
                   topFadeEnabled={!hasTimelineTopBanner}
                   {...(threadHistoryControls === undefined

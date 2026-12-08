@@ -167,6 +167,7 @@ import {
 } from "../../lib/layout";
 import { editPendingThreadMessage } from "../../state/edit-pending-thread-message";
 import { environmentCatalog } from "../../connection/catalog";
+import type { EnvironmentSandbox } from "../sandboxes/sandbox-presentation";
 import { useThreadDevicePreviewCount } from "../../state/device";
 import { ThreadBrowserFloat } from "../browser/ThreadBrowserFloat";
 import { previewEnvironment, useThreadServerBrowserTabCount } from "../../state/preview";
@@ -301,6 +302,8 @@ export interface ThreadDetailScreenProps {
   readonly activePendingUserInputAnswers: Record<string, string | ReadonlyArray<string>> | null;
   readonly respondingUserInputId: RuntimeRequestId | null;
   readonly connectionStateLabel: EnvironmentConnectionPhase;
+  /** The sandbox behind the thread's environment while it is unreachable, if it is one. */
+  readonly environmentSandbox?: EnvironmentSandbox | null;
   readonly historyControls?: ThreadFeedHistoryControls;
   readonly activeThreadBusy: boolean;
   readonly canStopThread: boolean;
@@ -932,6 +935,7 @@ function ThreadDetailBody(
         connectionError: props.connectionError,
         connectionState: props.connectionStateLabel,
         environmentLabel: props.environmentLabel,
+        sandbox: props.environmentSandbox ?? null,
         onReconnect: props.onReconnectEnvironment,
       },
       messages,

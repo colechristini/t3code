@@ -141,6 +141,20 @@ describe("matchSandboxConnectedEnvironment", () => {
     ).toBe(relayEnv);
   });
 
+  it("matches the S3 Connect environment a sandbox's list entry names, whatever it is labelled", () => {
+    // Linked by the control plane, the environment carries the sandbox server's own label.
+    const entries = new Map([[relayEnv, relayEntry("sbx-api-fix")]]);
+    expect(
+      matchSandboxConnectedEnvironment({ name: "api-fix", sshHost: null }, entries),
+    ).toBeNull();
+    expect(
+      matchSandboxConnectedEnvironment(
+        { name: "api-fix", sshHost: null, environmentId: relayEnv },
+        entries,
+      ),
+    ).toBe(relayEnv);
+  });
+
   it("matches nothing for a sandbox this device never connected", () => {
     expect(
       matchSandboxConnectedEnvironment(

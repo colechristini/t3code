@@ -358,6 +358,8 @@ interface MessagesTimelineProps {
   onFooterGrow?: () => void;
   findOpen?: boolean;
   hideEmptyPlaceholder?: boolean;
+  /** Says why nothing is shown, in place of the invitation to send a first message. */
+  emptyPlaceholder?: string | undefined;
   /** Composer space to center the empty state against; held steady through collapse. */
   emptyPlaceholderInset: number;
   topFadeEnabled?: boolean;
@@ -468,6 +470,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   onViewportAttach,
   onFooterGrow,
   hideEmptyPlaceholder = false,
+  emptyPlaceholder,
   emptyPlaceholderInset,
   topFadeEnabled = false,
   historyControls,
@@ -1694,7 +1697,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
           )}
           {hideEmptyPlaceholder ? null : (
             <p className="text-sm text-muted-foreground">
-              <T>Send a message to start the conversation.</T>
+              {emptyPlaceholder ?? <T>Send a message to start the conversation.</T>}
             </p>
           )}
         </div>
