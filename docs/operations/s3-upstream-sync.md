@@ -66,13 +66,19 @@ The fork has no CI of its own (upstream's runs on runners the fork does not have
 vp i
 vp run -r --cache --concurrency-limit 2 typecheck   # the root script, with its limit of 4 lowered
 vp run check:changed          # against origin/main: format, lint, knip, i18n, the affected tests
-vp run --filter <package> test   # every package that has tests, one at a time
+vp run --filter <package> test   # every package that has tests but t3, one at a time
 vp run --filter t3 build      # the server and web client the release will build
 ```
 
-The `t3` (`apps/server`) tests take the longest, 40 minutes or more: start them first, in the background, and do the rest while they run.
+The `t3` (`apps/server`) tests run one file at a time (upstream's `fileParallelism: false`), which takes 40 to 50 minutes. Run them as four shards side by side instead, about 18 minutes, with the same results. Start them first, in the background, and do the rest while they run:
 
-The sandbox has 16 GiB. At the default concurrency, typecheck and a whole-workspace `vp run -r test` get tasks killed for memory, which reads like a failure and is not one. Hence the limit and the one package at a time.
+```sh
+cd apps/server && for i in 1 2 3 4; do vp test run --shard=$i/4 > /tmp/t3-tests-$i.log 2>&1 & done; wait
+```
+
+Compare a failure with `origin/main` by running only its file there, not the whole suite again.
+
+The sandbox is guaranteed 8 GiB and can use more while its host has it free. At the default concurrency, typecheck and a whole-workspace `vp run -r test` have had tasks killed for memory, which reads like a failure and is not one. Hence the limit and the one package at a time.
 
 A failure the merge caused is yours to fix, in the merge commit or a commit after it. Two kinds are not yours, and neither holds up a release:
 
